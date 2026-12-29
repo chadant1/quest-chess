@@ -52,8 +52,6 @@ In the headset, open your app **Library**, set the filter at the top to **Unknow
 - With Git: `git clone https://github.com/chadant1/quest-chess.git`
 - Without Git: on the repository page choose **Code > Download ZIP** and unzip it.
 
-If the `QuestChess/Assets/Scripts/Game` folder is missing, you have the wrong branch. Switch to `unity-vr-game`.
-
 ### Open and play
 
 1. Install [Unity Hub](https://unity.com/download), then Unity **6000.3.31f1**. For the Quest version, also tick **Android Build Support** with **OpenJDK** and **Android SDK & NDK Tools**.

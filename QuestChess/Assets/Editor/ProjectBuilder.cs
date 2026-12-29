@@ -295,7 +295,8 @@ namespace QuestChess.EditorTools
             a.worlds = WorldDef.All.Select(w => new GameAssets.WorldModel
             {
                 id = w.Id, far = Model("Worlds/" + w.Id), near = Model("Worlds/" + w.Id + "_Near"), sky = sky[w.Id],
-                thumb = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Thumbs/" + w.Id + ".jpg")
+                thumb = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Thumbs/" + w.Id + ".jpg"),
+                walk = WalkBaker.Bake(w.Id, Model("Worlds/" + w.Id), Model("Worlds/" + w.Id + "_Near"))
             }).ToArray();
             a.glowAlpha = Glow("Glow alpha", BlendMode.SrcAlpha, BlendMode.OneMinusSrcAlpha, CompareFunction.LessEqual, 3000);
             a.glowAdd = Glow("Glow add", BlendMode.SrcAlpha, BlendMode.One, CompareFunction.LessEqual, 3050);

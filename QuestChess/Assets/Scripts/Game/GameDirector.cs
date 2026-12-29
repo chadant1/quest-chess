@@ -29,6 +29,8 @@ namespace QuestChess
         public System.Func<ChessGame, Move> OpponentOverride;
 
         readonly ChessAI ai = new ChessAI();
+        /// <summary>Where the player is: which side of the table, above it, or off exploring.</summary>
+        public Explorer Roam { get; private set; }
         Transform seat, menu, side, promo, over;
         TextMeshPro status, moveList, tip;
         int selected = -1, chosenPromotion;
@@ -59,6 +61,9 @@ namespace QuestChess
             Battle = gameObject.AddComponent<Battle>();
             Battle.Rig = Rig; Battle.Board = Board; Battle.Worlds = Worlds;
             seat = new GameObject("Seat").transform;
+            Roam = new Explorer(Rig, Board, Worlds, Battle, seat) { Tilt = () => menu ? 18 : over ? 28 : Roam.Above ? 75 : 40 };
+            Worlds.Viewer = Rig.Head.transform;
+            useful = Useful;
 
             Game = new ChessGame();
             Board.Sync(Game.Board);
@@ -71,21 +76,11 @@ namespace QuestChess
             // The headset needs a moment before it reports where the head is.
             for (int i = 0; i < (Rig.IsVr ? 30 : 2); i++) yield return null;
             while (!Rig.HeadTracked) yield return null;
-            Sit();
+            Roam.Sit();
             Rig.Fade(false);
         }
 
         void OnDestroy() { ai.Cancel(); PlayerPrefs.Save(); }
-
-        void Sit()
-        {
-            Vector3 dir = seat.forward;
-            Rig.PlaceAt(-dir * 0.66f, dir);
-            LookAtPanels();
-        }
-
-        /// <summary>Tilts the mouse preview's view so an open panel is fully visible. A headset ignores this.</summary>
-        void LookAtPanels() { Rig.SetPitch(menu ? 18 : over ? 28 : 40); }
 
         // ---------------------------------------------------------------- menu
         UiButton Btn(string id, Transform parent, string label, Vector3 pos, Vector2 size, float h, System.Action<Hand> click)
@@ -102,7 +97,7 @@ namespace QuestChess
             State = Phase.Menu;
             Clear(ref side); Clear(ref over); Clear(ref promo); Clear(ref menu);
             Buttons.Clear();
-            seat.rotation = Quaternion.identity;
+            Roam.SetHome(0);
             menu = Ui.Panel("Menu", seat, new Vector3(0, 1.50f, 0.95f), Quaternion.identity, new Vector2(1.72f, 0.98f));
             Ui.Text(menu, "<b>QUEST CHESS</b>", new Vector3(0, 0.425f, -0.004f), new Vector2(1.6f, 0.1f), 0.075f).color = new Color(1f, 0.82f, 0.42f);
 
@@ -157,10 +152,10 @@ namespace QuestChess
             Clear(ref menu); Clear(ref over);
             Buttons.Clear();
             HumanWhite = Side == 0 || (Side == 2 && Random.value < 0.5f);
-            seat.rotation = Quaternion.Euler(0, HumanWhite ? 0 : 180, 0);
+            Roam.SetHome(HumanWhite ? 0 : 180);
             Game = new ChessGame(fen);
             Board.Sync(Game.Board);
-            Sit();
+            Roam.Sit();
             BuildSidePanel();
             Sfx.Play("start", Board.transform.position, 0.8f);
             leave = false;
@@ -170,16 +165,30 @@ namespace QuestChess
         void BuildSidePanel()
         {
             Clear(ref side);
-            // On a screen the panel sits further forward, where the fixed view shows all of it.
-            side = Ui.Panel("Game panel", seat, Rig.IsVr ? new Vector3(-0.80f, 1.22f, 0.34f) : new Vector3(-0.78f, 1.02f, 0.62f), Quaternion.Euler(8, Rig.IsVr ? -48 : -32, 0), new Vector2(0.56f, 0.66f));
-            status = Ui.Text(side, "", new Vector3(0, 0.265f, -0.004f), new Vector2(0.52f, 0.1f), 0.036f);
+            side = Ui.Panel("Game panel", seat, Vector3.zero, Quaternion.identity, new Vector2(0.56f, 0.66f));
+            ArrangeSidePanel();
+            status = Ui.Text(side, "", new Vector3(0, 0.275f, -0.004f), new Vector2(0.52f, 0.08f), 0.036f);
             status.color = new Color(1f, 0.82f, 0.42f);
-            moveList = Ui.Text(side, "", new Vector3(0, 0.085f, -0.004f), new Vector2(0.44f, 0.24f), 0.030f, TextAlignmentOptions.TopLeft);
-            Btn("undo", side, "Undo", new Vector3(-0.135f, -0.115f, -0.004f), new Vector2(0.245f, 0.075f), 0.030f, h => Undo());
-            Btn("draw", side, "Claim draw", new Vector3(0.135f, -0.115f, -0.004f), new Vector2(0.245f, 0.075f), 0.030f, h => { if (State == Phase.PlayerTurn) if (Game.ClaimDraw()) choice = new Move(); });
-            Btn("resign", side, "Resign", new Vector3(-0.135f, -0.205f, -0.004f), new Vector2(0.245f, 0.075f), 0.030f, h => { if (State == Phase.PlayerTurn) { Game.Resign(HumanWhite); choice = new Move(); } });
-            Btn("menu", side, "Main menu", new Vector3(0.135f, -0.205f, -0.004f), new Vector2(0.245f, 0.075f), 0.030f, h => Quit());
-            Btn("recentre", side, "Recentre me", new Vector3(0, -0.29f, -0.004f), new Vector2(0.515f, 0.06f), 0.026f, h => Sit());
+            moveList = Ui.Text(side, "", new Vector3(0, 0.145f, -0.004f), new Vector2(0.46f, 0.17f), 0.028f, TextAlignmentOptions.TopLeft);
+            Btn("undo", side, "Undo", new Vector3(-0.135f, 0.005f, -0.004f), new Vector2(0.245f, 0.075f), 0.030f, h => Undo());
+            Btn("draw", side, "Claim draw", new Vector3(0.135f, 0.005f, -0.004f), new Vector2(0.245f, 0.075f), 0.030f, h => { if (State == Phase.PlayerTurn) if (Game.ClaimDraw()) choice = new Move(); });
+            Btn("resign", side, "Resign", new Vector3(-0.135f, -0.083f, -0.004f), new Vector2(0.245f, 0.075f), 0.030f, h => { if (State == Phase.PlayerTurn) { Game.Resign(HumanWhite); choice = new Move(); } });
+            Btn("menu", side, "Main menu", new Vector3(0.135f, -0.083f, -0.004f), new Vector2(0.245f, 0.075f), 0.030f, h => Quit());
+            // Look at the board from somewhere else.
+            bool vr = Rig.IsVr;
+            Btn("left", side, vr ? "< Left" : "< Left (Q)", new Vector3(-0.179f, -0.171f, -0.004f), new Vector2(0.158f, 0.075f), 0.024f, h => Roam.Step(1));
+            Btn("above", side, vr ? "Above" : "Above (F)", new Vector3(0, -0.171f, -0.004f), new Vector2(0.176f, 0.075f), 0.024f, h => Roam.ToggleAbove());
+            Btn("right", side, vr ? "Right >" : "Right (E) >", new Vector3(0.179f, -0.171f, -0.004f), new Vector2(0.158f, 0.075f), 0.024f, h => Roam.Step(-1));
+            Btn("recentre", side, vr ? "Back to my seat" : "Back to my seat (R)", new Vector3(0, -0.262f, -0.004f), new Vector2(0.515f, 0.075f), 0.028f, h => Roam.Sit());
+        }
+
+        /// <summary>To the player's left. On a screen it sits where the fixed view shows all of it.</summary>
+        void ArrangeSidePanel()
+        {
+            if (!side) return;
+            if (Rig.IsVr) { side.localPosition = new Vector3(-0.80f, 1.22f, 0.34f); side.localRotation = Quaternion.Euler(8, -48, 0); }
+            else if (Roam.Above) { side.localPosition = new Vector3(-0.74f, Board.TableHeight + 0.04f, 0); side.localRotation = Quaternion.Euler(75, 0, 0); }
+            else { side.localPosition = new Vector3(-0.78f, 1.02f, 0.62f); side.localRotation = Quaternion.Euler(8, -32, 0); }
         }
 
         void Quit()
@@ -194,7 +203,7 @@ namespace QuestChess
             Game = new ChessGame();
             Board.Sync(Game.Board);
             ShowMenu();
-            Sit();
+            Roam.Sit();
             Rig.Fade(false);
         }
 
@@ -208,8 +217,9 @@ namespace QuestChess
             else s = "";
             status.text = s;
             var sb = new StringBuilder();
-            int n = Game.Notation.Count, first = Mathf.Max(0, (n - 1) / 2 - 5) * 2;
+            int n = Game.Notation.Count, first = Mathf.Max(0, (n - 1) / 2 - 3) * 2;
             for (int i = first; i < n; i += 2) sb.Append(i / 2 + 1).Append(". ").Append(Game.Notation[i]).Append("<pos=55%>").Append(i + 1 < n ? Game.Notation[i + 1] : "").Append('\n');
+            if (n == 0) sb.Append(Rig.IsVr ? "Left stick: walk around\nRight stick: round the table\nA or X: look from above\nB or Y: back to your seat" : "W A S D: walk    Shift: run\nRight mouse button: look\nMouse wheel: zoom");
             moveList.text = sb.ToString();
             UiButton b;
             if (Buttons.TryGetValue("draw", out b)) b.gameObject.SetActive(Game.CanClaimDraw && !Game.IsOver);
@@ -280,7 +290,7 @@ namespace QuestChess
                 side.gameObject.SetActive(false);
                 yield return Battle.Run(victim, mover);
                 side.gameObject.SetActive(true);
-                Sit();
+                Roam.Place();
                 Rig.Fade(false);
                 State = Phase.Moving;
             }
@@ -333,7 +343,7 @@ namespace QuestChess
             Ui.Text(over, why, new Vector3(0, 0.03f, -0.004f), new Vector2(0.9f, 0.06f), 0.038f);
             Btn("again", over, "Play again", new Vector3(-0.225f, -0.12f, -0.004f), new Vector2(0.41f, 0.11f), 0.040f, h => StartGame());
             Btn("overmenu", over, "Main menu", new Vector3(0.225f, -0.12f, -0.004f), new Vector2(0.41f, 0.11f), 0.040f, h => Quit());
-            LookAtPanels();
+            Roam.FacePanels(false);
             Sfx.Play(won ? "win" : draw ? "check" : "lose", Board.transform.position, 0.9f);
             if (won) for (int i = -1; i <= 1; i++) Fx.Confetti(Board.transform.position + seat.rotation * new Vector3(i * 0.6f, 0.55f, 0.7f), 0.2f);
         }
@@ -346,10 +356,13 @@ namespace QuestChess
             if (State != Phase.Battle)
             {
                 // B or Y turns the player back to the table, as does putting the headset on or a system recentre.
-                bool ask = Rig.NeedsSeat;
+                bool ask = Rig.NeedsSeat | Rig.SeatDown;
                 if (Rig.IsVr) foreach (Hand h in Rig.Hands) ask |= h.CancelDown;
-                if (ask && Rig.HeadTracked) { Rig.NeedsSeat = false; LetGo(); Sit(); }
+                if (ask && Rig.HeadTracked) { Rig.NeedsSeat = false; LetGo(); Roam.Sit(); }
             }
+            Rig.SeatDown = false;
+            Roam.Tick(State == Phase.Battle, State == Phase.Menu);
+            ArrangeSidePanel();
             Ui.Tick(Rig);
             if (State != Phase.Battle) AdjustHeight();
             if (State == Phase.PlayerTurn && choice == null) TableInput();
@@ -357,8 +370,7 @@ namespace QuestChess
 
         void AdjustHeight()
         {
-            float s = 0;
-            foreach (Hand h in Rig.Hands) if (Mathf.Abs(h.Stick.y) > 0.6f) s = h.Stick.y;
+            float s = Rig.HeightInput;
             if (s == 0) return;
             Board.TableHeight = Mathf.Clamp(Board.TableHeight + s * 0.25f * Time.deltaTime, 0.45f, 1.15f);
             Board.SetTable();
@@ -366,6 +378,16 @@ namespace QuestChess
         }
 
         void Remark(int hover) { Board.ShowMarks(Game, selected, hover); }
+
+        System.Func<int, bool> useful;
+
+        /// <summary>Clicking here would do something: it holds a piece that can move, or the selected piece can go there.</summary>
+        bool Useful(int square)
+        {
+            IList<Move> all = Game.LegalMoves;
+            for (int i = 0; i < all.Count; i++) if (all[i].From == square || (selected >= 0 && all[i].From == selected && all[i].To == square)) return true;
+            return false;
+        }
 
         void TableInput()
         {
@@ -384,7 +406,7 @@ namespace QuestChess
                 }
                 // Or point at it from a distance.
                 Vector3 p;
-                int s = Board.Pick(h.AimRay, out p);
+                int s = Board.Pick(h.AimRay, out p, useful);
                 if (s < 0) continue;
                 Rig.ShowLaser(h, true, (Board.transform.TransformPoint(p) - h.Aim.position).magnitude);
                 hover = s;
@@ -464,6 +486,7 @@ namespace QuestChess
             State = Phase.Promotion;
             Board.Settle(Board.At[from], from);
             chosenPromotion = 0;
+            Roam.FacePanels(true);
             promo = Ui.Panel("Promotion", seat, new Vector3(0, 1.32f, 0.62f), Quaternion.Euler(8, 0, 0), new Vector2(0.92f, 0.36f));
             Ui.Text(promo, "Promote your pawn", new Vector3(0, 0.135f, -0.004f), new Vector2(0.8f, 0.06f), 0.036f);
             int[] kinds = { Piece.Queen, Piece.Knight, Piece.Rook, Piece.Bishop };

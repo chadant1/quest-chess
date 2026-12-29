@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using QuestChess.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace QuestChess
 {
@@ -58,6 +60,8 @@ namespace QuestChess
                 case "bomb": yield return Capture(Weapon.Bomb, int.Parse(s[1])); break;
                 case "throw": yield return Capture(Weapon.Throw, int.Parse(s[1])); break;
                 case "special": yield return SpecialMoves(); break;
+                case "keys": yield return Keys(); break;
+                case "walk": yield return Explore(int.Parse(s[1])); break;
                 case "game": yield return LongGame(int.Parse(s[1])); break;
                 default: Check("known suite", false); break;
             }
@@ -155,8 +159,8 @@ namespace QuestChess
             if (p) foreach (Renderer r in p.GetComponentsInChildren<Renderer>())
                 for (int i = 0; i < 8; i++)
                 {
-                    Vector3 e = r.bounds.extents;
-                    Vector3 v = d.Rig.Head.WorldToViewportPoint(r.bounds.center + new Vector3((i & 1) == 0 ? e.x : -e.x, (i & 2) == 0 ? e.y : -e.y, (i & 4) == 0 ? e.z : -e.z));
+                    Bounds b = r.localBounds; Vector3 e = b.extents; // the world-space box of a tilted panel is far bigger than the panel
+                    Vector3 v = d.Rig.Head.WorldToViewportPoint(r.transform.TransformPoint(b.center + new Vector3((i & 1) == 0 ? e.x : -e.x, (i & 2) == 0 ? e.y : -e.y, (i & 4) == 0 ? e.z : -e.z)));
                     worst = Mathf.Min(worst, v.z < 0 ? -1 : Mathf.Min(Mathf.Min(v.x, 1 - v.x), Mathf.Min(v.y, 1 - v.y)));
                 }
             Check(panel + " panel is fully in view", p && worst >= 0, "margin " + worst.ToString("0.000"));
@@ -322,6 +326,156 @@ namespace QuestChess
             }
             yield return MyTurn();
             Check(name + ": pieces match the rules", d.Board.Matches(d.Game.Board), d.Game.Board.ToFen());
+        }
+
+        /// <summary>How many of our own pieces are chosen when the player points at the top of each from here.</summary>
+        int Pickable(out int total)
+        {
+            int ok = 0; total = 0; Vector3 p;
+            foreach (PieceView v in d.Board.At)
+            {
+                if (!v || v.White != d.HumanWhite) continue;
+                total++;
+                Vector3 eye = d.Rig.Head.transform.position;
+                if (d.Board.Pick(new Ray(eye, Body(v.Square) - eye), out p) == v.Square) ok++;
+            }
+            return ok;
+        }
+
+        float TableAngle() { Vector3 h = d.Rig.Head.transform.position; return Mathf.Atan2(-h.x, -h.z) * Mathf.Rad2Deg; }
+
+        IEnumerator Explore(int w)
+        {
+            yield return Press("world" + w);
+            yield return Until("world loads", () => d.Worlds.Index == w && d.Rig.Clear, 5);
+            d.OpponentOverride = g => g.LegalMoves[0];
+            yield return Press("start");
+            yield return MyTurn();
+            Transform head = d.Rig.Head.transform;
+            int total, seen;
+
+            // From the seat the back row stands in front of the pawns. Pointing low at each piece that can move must still find it.
+            int plain = 0, helped = 0, movable = 0;
+            Func<int, bool> useful = s => d.Game.LegalMovesFrom(s).Count > 0;
+            foreach (PieceView v in d.Board.At)
+            {
+                if (!v || !useful(v.Square)) continue;
+                movable++;
+                Vector3 eye = head.position, p; var ray = new Ray(eye, d.Board.transform.TransformPoint(BoardView.SquarePos(v.Square) + Vector3.up * 0.2f) - eye);
+                if (d.Board.Pick(ray, out p) == v.Square) plain++;
+                if (d.Board.Pick(ray, out p, useful) == v.Square) helped++;
+            }
+            Check("hidden pieces that can move are found", helped == movable, helped + " of " + movable + ", and " + plain + " without help");
+
+            // Round the table.
+            yield return Press("left");
+            yield return Until("glide ends", () => !d.Roam.Gliding, 2); yield return Frames(2);
+            Check("left goes one place round", Mathf.Abs(Mathf.DeltaAngle(TableAngle(), 45)) < 1 && Vector3.Dot(head.forward, -head.position) > 0, TableAngle().ToString("0"));
+            CheckInView("Game panel");
+            Aim(Body(12)); yield return Frames(3);
+            yield return Shot("side");
+            yield return Click(Body(12)); yield return Click(Square(28));
+            yield return Until("a move from the side of the table", () => d.Game.Moves.Count > 0, 3);
+            yield return MyTurn();
+            d.Rig.SideStep = -1; yield return Frames(2); d.Rig.SideStep = -1; yield return Frames(2);
+            yield return Until("glide ends", () => !d.Roam.Gliding, 2); yield return Frames(2);
+            Check("right goes the other way", Mathf.Abs(Mathf.DeltaAngle(TableAngle(), -45)) < 1, TableAngle().ToString("0"));
+
+            // From above.
+            yield return Press("recentre"); yield return Frames(2);
+            yield return Press("above"); yield return Frames(3);
+            CheckInView("Game panel");
+            bool all = true;
+            for (int s = 0; s < 64; s++) { Vector3 v = d.Rig.Head.WorldToViewportPoint(Square(s)); all &= v.z > 0 && v.x > 0 && v.x < 1 && v.y > 0 && v.y < 1; }
+            Check("the whole board is in view from above", all);
+            seen = Pickable(out total);
+            Check("every piece can be pointed at from above", seen == total, seen + " of " + total);
+            yield return Shot("above");
+            yield return Press("recentre"); yield return Frames(3);
+            Check("back to the seat", !d.Roam.Above && Mathf.Abs(TableAngle()) < 1 && Mathf.Abs(new Vector2(head.position.x, head.position.z).magnitude - 0.66f) < 0.02f);
+
+            // A walk in every direction. Never through anything solid, up a cliff or into thin air.
+            float furthest = 0, low = 99, high = -99; int bad = 0, stuck = 0;
+            d.Rig.Hurry = true;
+            for (int leg = 0; leg < 8; leg++)
+            {
+                d.Rig.Turn(leg == 0 ? 0 : leg % 2 == 0 ? 130 : -40);
+                Vector3 a = head.position;
+                d.Rig.WalkInput = new Vector2(0, 1);
+                for (float t = 0; t < 1.8f; t += Time.unscaledDeltaTime)
+                {
+                    yield return null;
+                    Vector3 p = head.position; float flat = new Vector2(p.x, p.z).magnitude, eye = p.y - d.Worlds.Walk.Height(p);
+                    if (flat > 0.75f && !d.Worlds.Walk.Walkable(p)) bad++;
+                    if (flat < 0.45f) bad++;
+                    low = Mathf.Min(low, eye); high = Mathf.Max(high, eye); furthest = Mathf.Max(furthest, flat);
+                }
+                if ((head.position - a).magnitude < 0.05f) stuck++;
+                if (leg == 1 || leg == 5) { d.Rig.WalkInput = Vector2.zero; d.Rig.SetPitch(4); yield return Frames(2); yield return Shot("walk" + leg); }
+            }
+            d.Rig.WalkInput = Vector2.zero; d.Rig.Hurry = false;
+            Check("only walks on open ground", bad == 0, bad + " bad frames");
+            Check("feet stay on the ground", low > 1.2f && high < 2.05f, "eyes " + low.ToString("0.00") + " to " + high.ToString("0.00") + " m up");
+            Check("gets away from the table", furthest > 5, furthest.ToString("0.0") + " m");
+            Check("rarely stuck", stuck <= 3, stuck + " of 8 legs");
+            d.Rig.SeatDown = true; yield return Frames(3);
+            Check("one press returns to the seat", new Vector2(head.position.x, head.position.z).magnitude < 0.7f && Mathf.Abs(head.position.y - 1.62f) < 0.02f);
+
+            // Walking during a battle stays on the board and out of the victim.
+            d.StartGame("k6r/8/8/3n4/8/2N5/PP6/K6R w - - 0 1");
+            yield return MyTurn();
+            yield return PlayMove(Uci(d.Game, "c3d5"));
+            yield return Until("battle begins", () => d.Battle.Choosing, 5);
+            Vector3 b0 = head.position; float near = 99; bool on = true;
+            for (int leg = 0; leg < 3; leg++)
+            {
+                d.Rig.WalkInput = leg == 0 ? new Vector2(0, 1) : new Vector2(leg == 1 ? 1 : -1, 0.2f);
+                for (float t = 0; t < 1.5f; t += Time.unscaledDeltaTime)
+                {
+                    yield return null;
+                    Vector3 p = head.position, v = d.Battle.Target.transform.position; v.y = p.y;
+                    near = Mathf.Min(near, (p - v).magnitude); on &= Mathf.Abs(p.x) < 5.2f && Mathf.Abs(p.z) < 5.2f;
+                }
+            }
+            d.Rig.WalkInput = Vector2.zero;
+            Check("can walk during a battle", (head.position - b0).magnitude > 0.5f && on && near > 0.65f, "nearest " + near.ToString("0.00") + " m");
+            R.rawCancel = true; yield return Frames(3); R.rawCancel = false;
+            yield return Until("battle closes", () => !d.Battle.Running, 8);
+            yield return MyTurn();
+            Check("pieces match the rules", d.Board.Matches(d.Game.Board));
+        }
+
+        static IEnumerator Hold(float seconds, params Key[] keys)
+        {
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(keys));
+            yield return Wait(seconds);
+            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
+            yield return Wait(0.1f);
+        }
+
+        /// <summary>The PC controls, through the real keyboard and mouse code.</summary>
+        IEnumerator Keys()
+        {
+            yield return Press("start");
+            yield return MyTurn();
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            d.Rig.Scripted = false;
+            Transform head = d.Rig.Head.transform;
+            yield return Hold(0.4f, Key.Q); Check("Q goes left", Mathf.Abs(Mathf.DeltaAngle(TableAngle(), 45)) < 1, TableAngle().ToString("0"));
+            yield return Hold(0.4f, Key.E); Check("E goes right", Mathf.Abs(TableAngle()) < 1, TableAngle().ToString("0"));
+            yield return Hold(0.1f, Key.F); Check("F looks from above", d.Roam.Above && head.forward.y < -0.9f);
+            yield return Hold(0.1f, Key.F); Check("F again sits down", !d.Roam.Above && head.forward.y > -0.75f);
+            Vector3 a = head.position;
+            yield return Hold(1, Key.S); float slow = (head.position - a).magnitude;
+            Check("S walks backwards", slow > 1.5f && head.position.z < a.z, slow.ToString("0.0") + " m"); a = head.position;
+            yield return Hold(1, Key.S, Key.LeftShift); Check("Shift runs", (head.position - a).magnitude > slow * 1.6f, (head.position - a).magnitude.ToString("0.0") + " m"); a = head.position;
+            yield return Hold(0.5f, Key.D); Check("D walks right", head.position.x > a.x + 0.5f);
+            yield return Hold(0.1f, Key.R); Check("R returns to the seat", Mathf.Abs(new Vector2(head.position.x, head.position.z).magnitude - 0.66f) < 0.02f);
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { scroll = new Vector2(0, 1) }); yield return Wait(0.1f);
+            Check("the wheel zooms in", d.Rig.Head.fieldOfView < 67, d.Rig.Head.fieldOfView.ToString("0"));
+            float h = d.Board.TableHeight;
+            yield return Hold(0.4f, Key.PageUp); Check("Page Up raises the board", d.Board.TableHeight > h + 0.05f);
+            d.Rig.Scripted = true;
         }
 
         IEnumerator SpecialMoves()

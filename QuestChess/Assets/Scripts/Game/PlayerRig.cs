@@ -74,7 +74,19 @@ namespace QuestChess
         /// <summary>Weapon poses for the mouse preview.</summary>
         public bool DesktopSwing;
 
-        Material fade;
+        // What the player asks for this frame. Explorer and GameDirector act on these and clear the one-off ones.
+        /// <summary>x = sideways, y = forward, relative to where the player looks.</summary>
+        public Vector2 WalkInput;
+        /// <summary>Turn or go round: +1 is right.</summary>
+        public int TurnStep;
+        /// <summary>Round the table: +1 is to the player's left.</summary>
+        public int SideStep;
+        public bool AboveDown, SeatDown, Hurry;
+        /// <summary>Raises or lowers the board.</summary>
+        public float HeightInput;
+
+        Material fade, tunnel; GameObject tunnelGo; float tunnelNow, tunnelGoal; bool flicked, wasAbove;
+        const float WideView = 68;
         float fadeNow, fadeGoal, yaw, pitch = 24, swing = 1;
         readonly List<InputAction> actions = new List<InputAction>();
         /// <summary>Set when the headset is put on or the system recentres the view. The director clears it after reseating the player.</summary>
@@ -82,7 +94,7 @@ namespace QuestChess
         bool wasWorn;
         /// <summary>The headset is reporting a real position.</summary>
         public bool HeadTracked { get { return !IsVr || Head.transform.localPosition.sqrMagnitude > 0.01f; } }
-        InputAction[] grip = new InputAction[2], trigger = new InputAction[2], cancel = new InputAction[2], stick = new InputAction[2];
+        InputAction[] grip = new InputAction[2], trigger = new InputAction[2], cancel = new InputAction[2], above = new InputAction[2], stick = new InputAction[2];
         InputAction[] pos = new InputAction[2], rot = new InputAction[2], aimPos = new InputAction[2], aimRot = new InputAction[2];
 
         InputAction Act(string type, params string[] paths)
@@ -100,7 +112,7 @@ namespace QuestChess
             headGo.transform.SetParent(transform, false);
             headGo.transform.localPosition = new Vector3(0, DesktopEyeHeight, 0);
             Head = headGo.AddComponent<Camera>();
-            Head.nearClipPlane = 0.04f; Head.farClipPlane = 2600; Head.fieldOfView = 68;
+            Head.nearClipPlane = 0.04f; Head.farClipPlane = 2600; Head.fieldOfView = WideView;
             Head.allowHDR = false;
             headGo.AddComponent<AudioListener>();
 
@@ -119,7 +131,7 @@ namespace QuestChess
                     pos[i] = Act("Vector3", h + "devicePosition"); rot[i] = Act("Quaternion", h + "deviceRotation");
                     aimPos[i] = Act("Vector3", h + "pointerPosition"); aimRot[i] = Act("Quaternion", h + "pointerRotation");
                     grip[i] = Act("Axis", h + "grip"); trigger[i] = Act("Axis", h + "trigger");
-                    cancel[i] = Act("Button", h + "secondaryButton"); stick[i] = Act("Vector2", h + "thumbstick", h + "primary2DAxis");
+                    cancel[i] = Act("Button", h + "secondaryButton"); above[i] = Act("Button", h + "primaryButton"); stick[i] = Act("Vector2", h + "thumbstick", h + "primary2DAxis");
                 }
                 var subs = new List<XRInputSubsystem>();
                 SubsystemManager.GetSubsystems(subs);
@@ -136,6 +148,12 @@ namespace QuestChess
             q.GetComponent<MeshRenderer>().sharedMaterial = fade;
             fadeNow = fadeGoal = 1;
             ApplyFade();
+
+            // Darkens the edges of the view while walking, which keeps most people from feeling queasy.
+            tunnel = new Material(GameAssets.I.overlay) { renderQueue = 3990 };
+            tunnelGo = Shapes.Flat("Tunnel", headGo.transform, Shapes.Tunnel(), tunnel).gameObject;
+            tunnelGo.transform.localPosition = new Vector3(0, 0, 0.6f); tunnelGo.transform.localScale = Vector3.one * 0.36f;
+            tunnelGo.SetActive(false);
         }
 
         Hand MakeHand(bool left)
@@ -194,6 +212,12 @@ namespace QuestChess
                 foreach (Transform f in h.Fingers) f.localRotation = Quaternion.Slerp(f.localRotation, Quaternion.Euler(0, h.Left ? -curl : curl, 0), Time.unscaledDeltaTime * 18);
             }
             if (fadeNow != fadeGoal) { fadeNow = Mathf.MoveTowards(fadeNow, fadeGoal, Time.unscaledDeltaTime / 0.35f); ApplyFade(); }
+            if (tunnelNow != tunnelGoal)
+            {
+                tunnelNow = Mathf.MoveTowards(tunnelNow, tunnelGoal, Time.unscaledDeltaTime / 0.25f);
+                tunnel.color = new Color(0, 0, 0, tunnelNow * 0.9f);
+                tunnelGo.SetActive(tunnelNow > 0);
+            }
         }
 
         void ReadVr()
@@ -217,6 +241,15 @@ namespace QuestChess
                 h.rawLaunch = h.rawTrigger && h.rawGrip;
                 h.Stick = stick[i].ReadValue<Vector2>();
             }
+            // Left stick walks. Right stick turns or goes round the table with a flick, and moves the board up and down.
+            Vector2 l = LeftHand.Stick, r = RightHand.Stick;
+            WalkInput = l.magnitude < 0.2f ? Vector2.zero : l * ((l.magnitude - 0.2f) / 0.8f / l.magnitude);
+            bool flick = Mathf.Abs(r.x) > (flicked ? 0.35f : 0.7f) && (flicked || Mathf.Abs(r.x) > Mathf.Abs(r.y));
+            TurnStep = flick && !flicked ? (r.x > 0 ? 1 : -1) : 0;
+            flicked = flick;
+            HeightInput = !flick && Mathf.Abs(r.y) > 0.6f && Mathf.Abs(r.y) > Mathf.Abs(r.x) ? r.y : 0;
+            bool a = above[0].IsPressed() || above[1].IsPressed();
+            AboveDown = a && !wasAbove; wasAbove = a;
         }
 
         static bool Valid(Quaternion q) { return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w > 0.5f; }
@@ -232,8 +265,14 @@ namespace QuestChess
             }
             Transform c = Head.transform;
             c.localRotation = Quaternion.Euler(pitch, yaw, 0);
-            Vector3 move = new Vector3((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), 0, (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0));
-            c.localPosition += Quaternion.Euler(0, yaw, 0) * move * (1.4f * Time.unscaledDeltaTime);
+            WalkInput = new Vector2((k.dKey.isPressed || k.rightArrowKey.isPressed ? 1 : 0) - (k.aKey.isPressed || k.leftArrowKey.isPressed ? 1 : 0), (k.wKey.isPressed || k.upArrowKey.isPressed ? 1 : 0) - (k.sKey.isPressed || k.downArrowKey.isPressed ? 1 : 0));
+            Hurry = k.shiftKey.isPressed;
+            SideStep = k.qKey.wasPressedThisFrame ? 1 : k.eKey.wasPressedThisFrame ? -1 : 0;
+            AboveDown = k.fKey.wasPressedThisFrame; SeatDown = k.rKey.wasPressedThisFrame;
+            HeightInput = (k.pageUpKey.isPressed ? 1 : 0) - (k.pageDownKey.isPressed ? 1 : 0);
+            // Wheels report whole notches, some in steps of 120, and touchpads small fractions.
+            float wheel = m.scroll.ReadValue().y;
+            if (wheel != 0) Head.fieldOfView = Mathf.Clamp(Head.fieldOfView - Mathf.Clamp(Mathf.Abs(wheel) > 20 ? wheel / 120 : wheel, -1, 1) * 5, 26, WideView);
 
             Hand h = RightHand;
             h.Tracked = true;
@@ -242,7 +281,6 @@ namespace QuestChess
             h.rawTrigger = h.rawGrip = m.leftButton.isPressed;
             h.rawCancel = k.escapeKey.isPressed;
             h.rawLaunch = k.spaceKey.isPressed;
-            h.Stick = new Vector2(0, (k.pageUpKey.isPressed ? 1 : 0) - (k.pageDownKey.isPressed ? 1 : 0));
 
             // The mouse button swings whatever is held in an overhead arc.
             if (DesktopSwing && m.leftButton.wasPressedThisFrame && swing >= 1) swing = 0;
@@ -275,7 +313,17 @@ namespace QuestChess
             foreach (Hand h in Hands) h.ForgetMotion();
         }
 
-        public void SetPitch(float p) { pitch = p; if (!IsVr) Head.transform.localRotation = Quaternion.Euler(pitch, yaw, 0); }
+        public void SetPitch(float p) { pitch = p; if (!IsVr) { Head.transform.localRotation = Quaternion.Euler(pitch, yaw, 0); Head.fieldOfView = WideView; } }
+
+        /// <summary>Turns the player on the spot.</summary>
+        public void Turn(float degrees)
+        {
+            transform.RotateAround(Head.transform.position, Vector3.up, degrees);
+            foreach (Hand h in Hands) h.ForgetMotion();
+        }
+
+        /// <summary>Narrows the view in a headset while it is being moved by the stick.</summary>
+        public void Comfort(bool moving) { tunnelGoal = moving && IsVr ? 1 : 0; }
 
         public void Fade(bool toBlack) { fadeGoal = toBlack ? 1 : 0; }
         public bool Fading { get { return fadeNow != fadeGoal; } }

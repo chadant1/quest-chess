@@ -9,7 +9,7 @@ namespace QuestChess
     public sealed class GameAssets : MonoBehaviour
     {
         [Serializable]
-        public sealed class WorldModel { public string id; public GameObject far, near; public Material sky; public Texture2D thumb; }
+        public sealed class WorldModel { public string id; public GameObject far, near; public Material sky; public Texture2D thumb; public TextAsset walk; }
 
         public static GameAssets I { get; private set; }
 

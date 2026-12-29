@@ -54,6 +54,28 @@ namespace QuestChess
             return ring;
         }
 
+        /// <summary>Upright sheet with a soft round hole of radius 1, for darkening the edges of the view.</summary>
+        public static Mesh Tunnel()
+        {
+            const int n = 48;
+            float[] r = { 1, 1.5f, 9 }, alpha = { 0, 1, 1 };
+            var v = new Vector3[n * 3]; var c = new Color[n * 3]; var t = new int[n * 12];
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2 / n;
+                for (int k = 0; k < 3; k++) { v[i * 3 + k] = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * r[k]; c[i * 3 + k] = new Color(1, 1, 1, alpha[k]); }
+                int j = (i + 1) % n;
+                for (int k = 0; k < 2; k++)
+                {
+                    int q = i * 12 + k * 6, p = i * 3 + k, s = j * 3 + k;
+                    t[q] = p; t[q + 1] = p + 1; t[q + 2] = s; t[q + 3] = s; t[q + 4] = p + 1; t[q + 5] = s + 1;
+                }
+            }
+            var m = new Mesh { name = "Tunnel", vertices = v, colors = c, uv = new Vector2[n * 3], triangles = t };
+            m.RecalculateBounds();
+            return m;
+        }
+
         public static Texture2D SoftDot()
         {
             if (soft) return soft;

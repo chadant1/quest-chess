@@ -39,6 +39,10 @@ namespace QuestChess
         public Light Sun;
         public WorldDef Def { get; private set; }
         public int Index { get; private set; }
+        /// <summary>Where the player can walk in this world.</summary>
+        public WalkMap Walk { get; private set; }
+        /// <summary>Snow, bubbles and embers drift around this head, wherever it goes.</summary>
+        public Transform Viewer;
 
         GameObject far, near;
         ReflectionProbe probe;
@@ -71,6 +75,7 @@ namespace QuestChess
             GameAssets.WorldModel m = null;
             foreach (GameAssets.WorldModel w in GameAssets.I.worlds) if (w.id == Def.Id) m = w;
             far = Scenery(m.far); near = Scenery(m.near);
+            Walk = new WalkMap(m.walk.bytes);
 
             Sun.transform.rotation = Quaternion.Euler(Def.SunAngles);
             Sun.color = Def.SunColor; Sun.intensity = Def.SunPower; Sun.shadowStrength = Def.Shadow;
@@ -159,6 +164,7 @@ namespace QuestChess
 
         void Update()
         {
+            if (weather && Viewer) weather.transform.position = Viewer.position + Vector3.up;
             float t = Time.time;
             foreach (Swimmer s in swimmers)
             {

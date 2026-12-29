@@ -80,8 +80,19 @@ In Unity choose **Quest Chess > Build Windows preview**, then run `QuestChess/Bu
 | Bomb | Hold grip to light it, throw and let go | Hold and release the mouse button |
 | Grab and throw | Point, hold grip, fling; trigger launches it | Hold, flick, release; Space launches it |
 | Skip a battle | B or Y | Esc |
-| Face the table again | B or Y | **Recentre me** on the game panel |
-| Raise or lower the board | Thumbstick up or down | Page Up or Page Down |
-| Look and walk | Move your head | Right mouse button, WASD |
+| Walk around the world | Left thumbstick | W A S D or arrow keys, Shift to run |
+| Look around | Move your head | Hold the right mouse button and move the mouse |
+| Go round the table | Right thumbstick left or right, while facing the table | Q and E |
+| Turn on the spot | Right thumbstick left or right, away from the table | Look with the mouse |
+| Look at the board from above | A or X | F |
+| Zoom in | Lean closer | Mouse wheel |
+| Back to your seat | B or Y | R |
+| Raise or lower the board | Right thumbstick up or down | Page Up or Page Down |
+
+The panel beside the board also has **Left**, **Above**, **Right** and **Back to my seat** buttons.
+
+**Exploring.** You can leave the table at any time and walk across each world. Cliffs, deep water, lava and solid things stop you. In a headset the edges of the view darken while you walk, which helps against motion sickness.
+
+**Picking a piece behind another.** A gold ring floats over the piece you are pointing at. If the piece in front cannot move, the game picks the one behind it. If it is still hard to reach, look from the side or from above.
 
 Clear some space before a battle: swinging and throwing use your whole arm.

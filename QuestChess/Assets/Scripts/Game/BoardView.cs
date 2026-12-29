@@ -28,7 +28,7 @@ namespace QuestChess
         Transform highlights, pedestal;
         readonly List<MeshRenderer> marks = new List<MeshRenderer>();
         int marksUsed;
-        Material mMove, mCapture, mSelect, mLast, mCheck, mHover;
+        Material mMove, mCapture, mSelect, mLast, mCheck, mHover, mHalo;
         public float TableHeight = 0.76f;
 
         public static Vector3 SquarePos(int s) { return new Vector3((s & 7) - 3.5f, 0, (s >> 3) - 3.5f); }
@@ -41,7 +41,7 @@ namespace QuestChess
             highlights = new GameObject("Highlights").transform;
             highlights.SetParent(transform, false);
             mMove = Tint(0.25f, 0.95f, 0.45f, 0.8f); mCapture = Tint(1f, 0.16f, 0.1f, 0.95f); mSelect = Tint(1f, 0.8f, 0.25f, 0.95f);
-            mLast = Tint(0.3f, 0.6f, 1f, 0.5f); mCheck = Tint(1f, 0.05f, 0.05f, 1f); mHover = Tint(1f, 1f, 1f, 0.55f);
+            mLast = Tint(0.3f, 0.6f, 1f, 0.5f); mCheck = Tint(1f, 0.05f, 0.05f, 1f); mHover = Tint(1f, 1f, 1f, 0.55f); mHalo = Tint(1f, 0.85f, 0.35f, 1f);
             SetTable();
         }
 
@@ -124,26 +124,38 @@ namespace QuestChess
         }
 
         // ---------------------------------------------------------------- picking
-        /// <summary>First piece the ray passes through, or else the square it lands on. -1 when it misses the board.</summary>
-        public int Pick(Ray world, out Vector3 localHit)
+        /// <summary>
+        /// First piece the ray passes through, or else the square it lands on. -1 when it misses the board.
+        /// A square that is `useful` is chosen over one in front of it that is not, so a piece can be picked past one that cannot move.
+        /// </summary>
+        public int Pick(Ray world, out Vector3 localHit, System.Func<int, bool> useful = null)
         {
             Vector3 o = transform.InverseTransformPoint(world.origin), d = transform.InverseTransformDirection(world.direction).normalized;
-            int best = -1; float bestT = float.MaxValue;
+            int best = -1, first = -1; float bestT = float.MaxValue, firstT = float.MaxValue;
             localHit = Vector3.zero;
             for (int s = 0; s < 64; s++)
             {
                 if (!At[s] || !At[s].gameObject.activeSelf) continue;
                 float t;
                 // A wide base with a slimmer body on it, so a tall piece does not steal clicks meant for the one behind.
-                if (HitsUpright(o, d, SquarePos(s), 0.36f, At[s].Height * 0.3f, out t) && t < bestT) { best = s; bestT = t; }
-                if (HitsUpright(o, d, SquarePos(s), 0.20f, At[s].Height, out t) && t < bestT) { best = s; bestT = t; }
+                float hit = float.MaxValue;
+                if (HitsUpright(o, d, SquarePos(s), 0.36f, At[s].Height * 0.3f, out t)) hit = t;
+                if (HitsUpright(o, d, SquarePos(s), 0.20f, At[s].Height, out t) && t < hit) hit = t;
+                if (hit < firstT) { first = s; firstT = hit; }
+                if (hit < bestT && useful != null && useful(s)) { best = s; bestT = hit; }
             }
             if (d.y < -1e-4f)
             {
                 float t = -o.y / d.y;
                 Vector3 p = o + d * t;
-                if (t > 0 && t < bestT) { int s = SquareAt(p); if (s >= 0) { best = s; bestT = t; } }
+                int s = SquareAt(p);
+                if (t > 0 && s >= 0)
+                {
+                    if (t < firstT) { first = s; firstT = t; }
+                    if (t < bestT && useful != null && useful(s)) { best = s; bestT = t; }
+                }
             }
+            if (best < 0) { best = first; bestT = firstT; }
             if (best >= 0) localHit = o + d * bestT;
             return best;
         }
@@ -185,16 +197,16 @@ namespace QuestChess
         }
 
         // ---------------------------------------------------------------- highlights
-        void Mark(int square, Material m, bool filled)
+        void Mark(int square, Material m, bool filled, float height = 0, float size = 0.88f)
         {
             if (marksUsed == marks.Count) marks.Add(Shapes.Flat("Mark", highlights, Shapes.Ring(), m));
             MeshRenderer r = marks[marksUsed++];
             r.gameObject.SetActive(true);
             r.sharedMaterial = m;
             r.GetComponent<MeshFilter>().sharedMesh = filled ? Shapes.Quad() : Shapes.Ring();
-            r.transform.localPosition = SquarePos(square) + Vector3.up * (filled ? 0.016f : 0.022f);
+            r.transform.localPosition = SquarePos(square) + Vector3.up * (height + (filled ? 0.016f : 0.022f));
             r.transform.localRotation = filled ? Quaternion.Euler(90, 0, 0) : Quaternion.identity;
-            r.transform.localScale = Vector3.one * (filled ? 0.93f : 0.88f);
+            r.transform.localScale = Vector3.one * (filled ? 0.93f : size);
         }
 
         public void ClearMarks()
@@ -223,7 +235,9 @@ namespace QuestChess
                     Mark(m.To, m.IsCapture ? mCapture : mMove, false);
                 }
             }
-            if (hover >= 0) Mark(hover, mHover, false);
+            if (hover < 0) return;
+            Mark(hover, mHover, false);
+            if (At[hover]) Mark(hover, mHalo, false, At[hover].Height + 0.2f, 0.55f); // seen even when another piece hides the square
         }
     }
 }

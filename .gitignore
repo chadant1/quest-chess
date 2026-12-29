@@ -1,0 +1,36 @@
+# Unity generated folders
+/QuestChess/[Ll]ibrary/
+/QuestChess/[Tt]emp/
+/QuestChess/[Oo]bj/
+/QuestChess/[Bb]uild/
+/QuestChess/[Bb]uilds/
+/QuestChess/[Ll]ogs/
+/QuestChess/[Uu]ser[Ss]ettings/
+/QuestChess/[Mm]emoryCaptures/
+/QuestChess/[Rr]ecordings/
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+
+# Builds and signing keys
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.user
+
+# Script leftovers and local settings
+__pycache__/
+*.pyc
+*.blend1
+.claude/
+.env*
+Thumbs.db
+desktop.ini

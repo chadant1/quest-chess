@@ -1,6 +1,7 @@
 # Plays the Windows preview build automatically and reports what happened.
+# net-host and net-join play each other, so always run them together.
 # Usage: .\run_tests.ps1 [-Suites hammer-0,special] [-Out folder] [-AtOnce 4]
-param([string[]]$Suites = @('world-0','world-1','world-2','world-3','world-4','hammer-0','cannon-3','bomb-1','throw-2','throw-0','special','game-1','keys','walk-0','walk-1','walk-2','walk-3','walk-4'),
+param([string[]]$Suites = @('net-host','net-join','world-0','world-1','world-2','world-3','world-4','hammer-0','cannon-3','bomb-1','throw-2','throw-0','special','game-1','keys','walk-0','walk-1','walk-2','walk-3','walk-4'),
       [string]$Out = "$env:TEMP\QuestChessTests", [int]$AtOnce = 4, [int]$Limit = 110)
 $exe = Join-Path $PSScriptRoot '..\Build\Windows\QuestChess.exe'
 if (-not (Test-Path $exe)) { throw 'Build the Windows preview first (Unity menu: Quest Chess > Build Windows preview).' }

@@ -68,6 +68,34 @@ The first build is slow, and later ones are much quicker.
 
 In Unity choose **Quest Chess > Build Windows preview**, then run `QuestChess/Build/Windows/QuestChess.exe`.
 
+## Playing a friend
+
+Two people can play each other on the same Wi-Fi, for example one on a Quest 3 and one on a Quest 2. A PC can join in too. There are no accounts and nothing goes over the internet.
+
+1. Install the **same version** of the game on both devices and connect both to the same Wi-Fi. A guest network often stops devices from seeing each other.
+2. On one device, choose the world and side you want, then **Play a friend > Host a game**.
+3. On the other, choose **Play a friend > Find a game**, then the game that appears.
+
+You see each other's head and hands across the table, and the piece the other person is carrying. When you capture, you fight your battle while your friend thinks about their next move. After the game, **Play again** swaps sides. **Undo** is off against a friend.
+
+If someone takes their headset off or loses Wi-Fi, the game waits and carries on when they return.
+
+If you are in the same room, stand well apart. You cannot see each other's real bodies.
+
+| Problem | Try this |
+| --- | --- |
+| The game does not appear | Check both devices are on the same Wi-Fi and not a guest network. Wait 15 seconds, or swap who hosts |
+| "Has a different version of the game" | Install the same `QuestChess.apk` on both |
+| A PC is hosting and is not found | If Windows asks, let Quest Chess through the firewall on **private** networks, or host on the headset instead |
+
+### Which headsets work
+
+| Headset | |
+| --- | --- |
+| Quest 3, Quest 3S | Designed for these |
+| Quest 2, Quest Pro | Should work with up-to-date headset software, but graphics may be less smooth |
+| Quest (first model) | Does not work: its software is too old |
+
 ## Controls
 
 | | Quest | PC |

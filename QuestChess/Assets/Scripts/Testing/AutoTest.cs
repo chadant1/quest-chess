@@ -60,6 +60,7 @@ namespace QuestChess
                 case "bomb": yield return Capture(Weapon.Bomb, int.Parse(s[1])); break;
                 case "throw": yield return Capture(Weapon.Throw, int.Parse(s[1])); break;
                 case "special": yield return SpecialMoves(); break;
+                case "net": yield return PlayFriend(s[1] == "host"); break;
                 case "keys": yield return Keys(); break;
                 case "walk": yield return Explore(int.Parse(s[1])); break;
                 case "game": yield return LongGame(int.Parse(s[1])); break;
@@ -443,6 +444,74 @@ namespace QuestChess
             yield return Until("battle closes", () => !d.Battle.Running, 8);
             yield return MyTurn();
             Check("pieces match the rules", d.Board.Matches(d.Game.Board));
+        }
+
+        /// <summary>Two copies of the game play each other. Run the suites net-host and net-join at the same time.</summary>
+        IEnumerator PlayFriend(bool host)
+        {
+            FriendLink.Local = true;
+            if (host) { yield return Press("world3"); yield return Until("world loads", () => d.Worlds.Index == 3 && d.Rig.Clear, 5); }
+            yield return Press("friend"); yield return Frames(3);
+            CheckInView("Menu");
+            yield return Shot("friend");
+            yield return Press(host ? "host" : "find"); yield return Frames(3);
+            if (!host)
+            {
+                yield return Until("host is found", () => d.Buttons.ContainsKey("join0"), 60); yield return Wait(0.3f);
+                yield return Shot("found");
+                yield return Press("join0");
+            }
+            else yield return Shot("waiting");
+            yield return Until("both are at the table", () => d.Link.Now == FriendLink.Stage.Playing && d.State != GameDirector.Phase.Menu && d.Rig.Clear, 60);
+            Check("host's world is used", d.Worlds.Index == 3);
+            Check("host has the ivory pieces", d.HumanWhite == host);
+            // A gesture for the photograph.
+            Hand l = d.Rig.LeftHand; l.Tracked = R.Tracked = true;
+            Transform head = d.Rig.Head.transform;
+            l.Grip.SetPositionAndRotation(head.position + head.right * -0.25f - Vector3.up * 0.45f + d.Rig.transform.forward * 0.3f, head.rotation);
+            R.Grip.SetPositionAndRotation(head.position + head.right * 0.25f - Vector3.up * 0.40f + d.Rig.transform.forward * 0.35f, head.rotation);
+            yield return Wait(1);
+            Check("friend sits opposite", d.Friend.Head.gameObject.activeSelf && (d.Friend.Head.position - new Vector3(0, 1.62f, host ? 0.66f : -0.66f)).magnitude < 0.1f, d.Friend.Head.position.ToString());
+            d.Rig.SetPitch(12); yield return Shot("opposite"); d.Rig.SetPitch(40);
+
+            string[] line = { "e2e4", "d7d5", "e4d5", "d8d5", "b1c3", "d5e5", "f1e2", "g8f6", "g1f3", "e5a5" };
+            var model = new ChessGame();
+            for (int i = 0; i < line.Length; i++)
+            {
+                Move m = Uci(model, line[i]);
+                if (i % 2 == (host ? 0 : 1))
+                {
+                    yield return MyTurn(40);
+                    if (d.State != GameDirector.Phase.PlayerTurn) { Check("game goes on", false); yield break; }
+                    yield return PlayMove(m);
+                    if (m.IsCapture)
+                    {
+                        yield return Until("battle opens", () => d.Battle.Choosing, 6);
+                        yield return Wait(1.5f); // the friend may answer before the battle is over
+                        yield return SkipBattle();
+                    }
+                }
+                else yield return Until("friend plays " + line[i], () => d.Game.Moves.Count > i, 40);
+                model.Play(m);
+                if (i == 5 && host) { d.Link.Drop(); Say("info  connection dropped on purpose"); }
+            }
+            yield return Until("everything settles", () => (d.State == GameDirector.Phase.PlayerTurn || d.State == GameDirector.Phase.Thinking) && d.Link.Linked, 20);
+            yield return Wait(0.5f);
+            Check("both boards agree after a dropped connection", d.Game.Board.ToFen() == model.Board.ToFen() && d.Board.Matches(d.Game.Board), d.Game.Board.ToFen());
+            UiButton undo; Check("no undo against a friend", d.Buttons.TryGetValue("undo", out undo) && !undo.gameObject.activeSelf);
+
+            // The host resigns, both want another game, and they change sides.
+            if (host) { yield return MyTurn(); yield return Press("resign"); }
+            yield return Until("game ends", () => d.State == GameDirector.Phase.Over, 20);
+            Check("resigning is a win for the other", d.Game.Winner == -1);
+            yield return Wait(0.5f); yield return Shot("over");
+            yield return Press("again");
+            yield return Until("another game starts", () => d.State == GameDirector.Phase.PlayerTurn || d.State == GameDirector.Phase.Thinking, 20);
+            Check("sides are changed", d.HumanWhite != host && d.Game.Moves.Count == 0);
+
+            // The friend walks out in the middle.
+            if (!host) { yield return Until("host leaves", () => d.State == GameDirector.Phase.Over, 20); Check("the one who stays wins", (d.Game.Winner == 1) == d.HumanWhite); yield return Wait(0.3f); yield return Shot("left"); }
+            else { yield return Wait(1); yield return Press("menu"); yield return Frames(5); Check("back at the menu", d.State == GameDirector.Phase.Menu && d.Link.Now == FriendLink.Stage.Off); }
         }
 
         static IEnumerator Hold(float seconds, params Key[] keys)

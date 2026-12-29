@@ -173,7 +173,7 @@ namespace QuestChess
             return h;
         }
 
-        static GameObject Gauntlet(Transform parent, bool left, List<Transform> fingers)
+        internal static GameObject Gauntlet(Transform parent, bool left, List<Transform> fingers)
         {
             var steel = GameAssets.I.Find("Props.Steel"); var gold = GameAssets.I.Find("Props.Trim"); var gem = GameAssets.I.Find("Props.Gem");
             var root = new GameObject("Gauntlet").transform;

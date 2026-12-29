@@ -104,7 +104,7 @@ namespace QuestChess.EditorTools
 
         static void Player()
         {
-            PlayerSettings.companyName = "QuestChess"; PlayerSettings.productName = "Quest Chess"; PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.companyName = "QuestChess"; PlayerSettings.productName = "Quest Chess"; PlayerSettings.bundleVersion = "0.2.0";
             PlayerSettings.colorSpace = ColorSpace.Linear; PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed; PlayerSettings.defaultScreenWidth = 1280; PlayerSettings.defaultScreenHeight = 720; PlayerSettings.resizableWindow = true;
             var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -134,6 +134,8 @@ namespace QuestChess.EditorTools
             PlayerSettings.SetApplicationIdentifier(n, "com.questchess.game");
             PlayerSettings.SetScriptingBackend(n, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.bundleVersionCode = 2;
+            PlayerSettings.Android.forceInternetPermission = true; // for playing a friend on the same Wi-Fi
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });

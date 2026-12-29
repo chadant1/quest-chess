@@ -12,6 +12,8 @@ A VR chess game for Meta Quest 3 and 3S, made with Unity and Blender. It follows
 
 - Full chess rules, including castling, en passant, promotion and every kind of draw
 - Offline computer opponent: Beginner, Casual, Strong or Master
+- Play a friend on the same Wi-Fi, headset to headset or against a PC, with no accounts
+- Get up from the table: walk around each world, or look at the board from any side or from above
 - Four ways to finish a captured piece: war hammer, cannon, bomb, or grab and throw (or launch it like a rocket)
 - Five worlds: Mount Everest, the ocean floor, a volcano, a moon by a ringed planet and an enchanted forest, with their own gravity, weather and sound
 

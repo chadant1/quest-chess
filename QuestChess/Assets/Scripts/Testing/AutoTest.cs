@@ -147,6 +147,21 @@ namespace QuestChess
             yield return Frames(2);
         }
 
+        /// <summary>The whole panel is on screen from where the game itself points the view.</summary>
+        void CheckInView(string panel)
+        {
+            GameObject p = GameObject.Find(panel);
+            float worst = 1;
+            if (p) foreach (Renderer r in p.GetComponentsInChildren<Renderer>())
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 e = r.bounds.extents;
+                    Vector3 v = d.Rig.Head.WorldToViewportPoint(r.bounds.center + new Vector3((i & 1) == 0 ? e.x : -e.x, (i & 2) == 0 ? e.y : -e.y, (i & 4) == 0 ? e.z : -e.z));
+                    worst = Mathf.Min(worst, v.z < 0 ? -1 : Mathf.Min(Mathf.Min(v.x, 1 - v.x), Mathf.Min(v.y, 1 - v.y)));
+                }
+            Check(panel + " panel is fully in view", p && worst >= 0, "margin " + worst.ToString("0.000"));
+        }
+
         IEnumerator MyTurn(float limit = 12)
         {
             yield return Until("my turn", () => d.State == GameDirector.Phase.PlayerTurn || d.State == GameDirector.Phase.Over, limit);
@@ -159,12 +174,12 @@ namespace QuestChess
             yield return Press("world" + w);
             yield return Until("world loads", () => d.Worlds.Index == w && d.Rig.Clear, 5);
             yield return Wait(2f);
-            d.Rig.SetPitch(12);
+            CheckInView("Menu");
             yield return Shot("menu");
             yield return Press("start");
             yield return MyTurn();
             Check("pieces match the rules at the start", d.Board.Matches(d.Game.Board));
-            d.Rig.SetPitch(42);
+            CheckInView("Game panel");
             yield return Click(Body(12));
             yield return Wait(0.4f);
             yield return Shot("table");
@@ -352,7 +367,7 @@ namespace QuestChess
             yield return PlayMove(Uci(d.Game, "a1a8"));
             yield return Until("checkmate shown", () => d.State == GameDirector.Phase.Over, 5);
             yield return Wait(0.5f);
-            d.Rig.SetPitch(12);
+            CheckInView("Result");
             yield return Shot("victory");
             Check("checkmate is a win", d.Game.State == GameState.Checkmate && d.Game.Winner == 1);
             yield return Press("again");

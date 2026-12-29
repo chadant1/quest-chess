@@ -81,8 +81,11 @@ namespace QuestChess
         {
             Vector3 dir = seat.forward;
             Rig.PlaceAt(-dir * 0.66f, dir);
-            Rig.SetPitch(40);
+            LookAtPanels();
         }
+
+        /// <summary>Tilts the mouse preview's view so an open panel is fully visible. A headset ignores this.</summary>
+        void LookAtPanels() { Rig.SetPitch(menu ? 18 : over ? 28 : 40); }
 
         // ---------------------------------------------------------------- menu
         UiButton Btn(string id, Transform parent, string label, Vector3 pos, Vector2 size, float h, System.Action<Hand> click)
@@ -167,7 +170,8 @@ namespace QuestChess
         void BuildSidePanel()
         {
             Clear(ref side);
-            side = Ui.Panel("Game panel", seat, new Vector3(-0.80f, 1.22f, 0.34f), Quaternion.Euler(8, -48, 0), new Vector2(0.56f, 0.66f));
+            // On a screen the panel sits further forward, where the fixed view shows all of it.
+            side = Ui.Panel("Game panel", seat, Rig.IsVr ? new Vector3(-0.80f, 1.22f, 0.34f) : new Vector3(-0.78f, 1.02f, 0.62f), Quaternion.Euler(8, Rig.IsVr ? -48 : -32, 0), new Vector2(0.56f, 0.66f));
             status = Ui.Text(side, "", new Vector3(0, 0.265f, -0.004f), new Vector2(0.52f, 0.1f), 0.036f);
             status.color = new Color(1f, 0.82f, 0.42f);
             moveList = Ui.Text(side, "", new Vector3(0, 0.085f, -0.004f), new Vector2(0.44f, 0.24f), 0.030f, TextAlignmentOptions.TopLeft);
@@ -329,6 +333,7 @@ namespace QuestChess
             Ui.Text(over, why, new Vector3(0, 0.03f, -0.004f), new Vector2(0.9f, 0.06f), 0.038f);
             Btn("again", over, "Play again", new Vector3(-0.225f, -0.12f, -0.004f), new Vector2(0.41f, 0.11f), 0.040f, h => StartGame());
             Btn("overmenu", over, "Main menu", new Vector3(0.225f, -0.12f, -0.004f), new Vector2(0.41f, 0.11f), 0.040f, h => Quit());
+            LookAtPanels();
             Sfx.Play(won ? "win" : draw ? "check" : "lose", Board.transform.position, 0.9f);
             if (won) for (int i = -1; i <= 1; i++) Fx.Confetti(Board.transform.position + seat.rotation * new Vector3(i * 0.6f, 0.55f, 0.7f), 0.2f);
         }

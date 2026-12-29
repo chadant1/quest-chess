@@ -6,8 +6,6 @@ There are three ways in:
 2. [Open it in Unity](#2-open-it-in-unity)
 3. [Try it on a Windows PC without a headset](#3-try-it-on-a-windows-pc-without-a-headset)
 
-This is a private repository, so you need to be signed in to a GitHub account that has been given access to it.
-
 ## 1. Install it on a Quest 3 or 3S
 
 The game is not in the Meta store, so you install it yourself from its `QuestChess.apk` file. Meta only allows this in **Developer Mode**.

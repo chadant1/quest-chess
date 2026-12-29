@@ -1,0 +1,91 @@
+# How to play Quest Chess
+
+There are three ways in:
+
+1. [Install it on a Quest 3 or 3S](#1-install-it-on-a-quest-3-or-3s)
+2. [Open it in Unity](#2-open-it-in-unity)
+3. [Try it on a Windows PC without a headset](#3-try-it-on-a-windows-pc-without-a-headset)
+
+This is a private repository, so you need to be signed in to a GitHub account that has been given access to it.
+
+## 1. Install it on a Quest 3 or 3S
+
+The game is not in the Meta store, so you install it yourself from its `QuestChess.apk` file. Meta only allows this in **Developer Mode**.
+
+### Turn on Developer Mode (once)
+
+You must be 18 or over, and the headset must already be paired with the Meta Horizon app on your phone.
+
+1. Sign in at [developers.meta.com](https://developers.meta.com/horizon/) with the same Meta account as your headset and create an organization. Any name will do.
+2. If Meta asks you to verify your account, add a mobile number or a payment method.
+3. In the **Meta Horizon** phone app, tap the headset icon, choose your headset, then **Headset Settings > Developer Mode** and turn it on.
+4. Restart the headset.
+
+### Install the game
+
+1. Download `QuestChess.apk` from this repository's **Releases** page, or [build it yourself](#build-the-quest-version).
+2. On Windows, install Meta's [Oculus ADB driver](https://developers.meta.com/horizon/downloads/package/oculus-adb-drivers/): unzip it, right-click the `.inf` file and choose **Install**.
+3. Connect the headset to the computer with a USB-C cable that carries data, not only power.
+4. Put the headset on and accept **Allow USB debugging**. Tick **Always allow from this computer**.
+5. Install it in either of these ways:
+   - **Meta Quest Developer Hub** (easiest): install Meta's free Developer Hub program, open the page for your headset and drag `QuestChess.apk` onto it.
+   - **Command line**: run `adb install -r QuestChess.apk`. `adb` comes with Android's platform tools. Unity installs a copy too, in `Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools` inside its own folder.
+
+### Start it
+
+In the headset, open your app **Library**, set the filter at the top to **Unknown Sources** and choose **Quest Chess**.
+
+### If something goes wrong
+
+| Problem | Try this |
+| --- | --- |
+| The computer does not see the headset | Use a different cable, and look inside the headset for the USB debugging question |
+| No Developer Mode switch in the phone app | Finish creating the organization and verifying your account, then restart the app |
+| Unknown Sources or the game is missing | Restart the headset, and check you are using the account that owns Developer Mode |
+| "Signatures do not match" while installing | Remove the older copy of Quest Chess from the headset, then install again |
+| The menu is not in front of you | Press B or Y to face the table |
+
+## 2. Open it in Unity
+
+### Get the project
+
+- With Git: `git clone https://github.com/chadant1/quest-chess.git`
+- Without Git: on the repository page choose **Code > Download ZIP** and unzip it.
+
+If the `QuestChess/Assets/Scripts/Game` folder is missing, you have the wrong branch. Switch to `unity-vr-game`.
+
+### Open and play
+
+1. Install [Unity Hub](https://unity.com/download), then Unity **6000.3.31f1**. For the Quest version, also tick **Android Build Support** with **OpenJDK** and **Android SDK & NDK Tools**.
+2. In Unity Hub choose **Add > Add project from disk** and pick the `QuestChess` folder inside the download, not the folder above it.
+3. Open it. The first time takes several minutes.
+4. Open `Assets/Scenes/Main.unity` and press **Play**. You can play with a mouse and keyboard.
+
+### Build the Quest version
+
+1. In Unity's top menu choose **Quest Chess > Rebuild project**, then **Quest Chess > Build for Quest**.
+2. The result is `QuestChess/Build/Quest/QuestChess.apk`. Install it as described above.
+
+The first build is slow, and later ones are much quicker.
+
+## 3. Try it on a Windows PC without a headset
+
+In Unity choose **Quest Chess > Build Windows preview**, then run `QuestChess/Build/Windows/QuestChess.exe`.
+
+## Controls
+
+| | Quest | PC |
+| --- | --- | --- |
+| Move a piece | Reach out and hold grip, or point and hold grip | Drag it |
+| Move by pointing | Trigger on the piece, then on the square | Click the piece, then the square |
+| Press a button | Point and pull the trigger, or poke it | Click |
+| Swing the hammer | Swing your arm | Click |
+| Fire the cannon | Point, then trigger | Aim with the mouse, click |
+| Bomb | Hold grip to light it, throw and let go | Hold and release the mouse button |
+| Grab and throw | Point, hold grip, fling; trigger launches it | Hold, flick, release; Space launches it |
+| Skip a battle | B or Y | Esc |
+| Face the table again | B or Y | **Recentre me** on the game panel |
+| Raise or lower the board | Thumbstick up or down | Page Up or Page Down |
+| Look and walk | Move your head | Right mouse button, WASD |
+
+Clear some space before a battle: swinging and throwing use your whole arm.

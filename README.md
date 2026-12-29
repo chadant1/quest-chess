@@ -1,36 +1,37 @@
 # Quest Chess
 
-A VR chess game for Meta Quest 3, made with Unity and Blender. It follows standard chess rules, but when you capture a piece you drop to board level and destroy it yourself in first person.
+A VR chess game for Meta Quest 3 and 3S, made with Unity and Blender. It follows standard chess rules, but when you capture a piece you drop to board level and destroy it yourself in first person.
 
-**Status: in progress, not playable yet.** The chess rules, computer opponent and 3D models are done. The Unity scenes, VR controls and captures are still to be built.
+**Status: first playable version.** The whole game has been tested automatically on a PC. It has not been tried in a headset yet, so comfort, hand angles and frame rate there still need checking.
 
-![The board](Previews/board.png)
-![The pieces](Previews/lineup.png)
+![Choosing a weapon](Previews/game_choose.png)
+![A bomb on the ocean floor](Previews/game_bomb.png)
+![The cannon on the moon](Previews/game_cannon.png)
 
-## Done
+## What's in it
 
-- Full chess rules: castling, en passant, promotion, checkmate, stalemate, repetition, fifty-move and dead-position draws
-- Offline computer opponent with four levels
-- Six ornate pieces, each with lighter distance versions and pre-cut shards
-- Board, pedestal, war hammer, cannon and bomb
-- Five worlds: Everest, ocean floor, volcano, ringed-planet moon and enchanted forest
+- Full chess rules, including castling, en passant, promotion and every kind of draw
+- Offline computer opponent: Beginner, Casual, Strong or Master
+- Four ways to finish a captured piece: war hammer, cannon, bomb, or grab and throw (or launch it like a rocket)
+- Five worlds: Mount Everest, the ocean floor, a volcano, a moon by a ringed planet and an enchanted forest, with their own gravity, weather and sound
 
-## Planned
+## Play it
 
-- Picking up and moving pieces by hand
-- First-person captures with a choice of hammer, cannon, bomb or grab-and-throw
-- World selection menu, sound and effects
-- Quest 3 build
+**[How to play](HOW-TO-PLAY.md)** covers installing it on a Quest 3 or 3S, opening it in Unity, trying it on a PC, and the controls.
+
+`QuestChess/Tools/run_tests.ps1` plays the Windows preview automatically and saves screenshots.
 
 ## Layout
 
 | Folder | Contents |
 | --- | --- |
 | `QuestChess/Assets/Scripts/Core` | Chess rules and computer opponent (plain C#, no Unity needed) |
+| `QuestChess/Assets/Scripts/Game` | Table, battles, worlds, menus, sound and effects |
+| `QuestChess/Assets/Scripts/Testing` | The automated player (left out of Quest builds) |
+| `QuestChess/Assets/Editor` | Project setup and builds |
 | `QuestChess/Assets/Models` | Exported models (FBX) |
-| `QuestChess/Assets/Textures` | CC0 textures from Poly Haven |
 | `QuestChess/Tools/Blender` | Python scripts that generate every model |
 | `QuestChess/Tools/CoreTests` | Command-line tests for the rules and opponent |
-| `Previews` | Blender preview renders |
+| `Previews` | Renders and screenshots |
 
 Third-party assets are listed in [QuestChess/CREDITS.md](QuestChess/CREDITS.md).

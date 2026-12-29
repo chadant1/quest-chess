@@ -35,3 +35,7 @@ A VR chess game for Meta Quest 3 and 3S, made with Unity and Blender. It follows
 | `Previews` | Renders and screenshots |
 
 Third-party assets are listed in [QuestChess/CREDITS.md](QuestChess/CREDITS.md).
+
+## Licence
+
+[MIT](LICENSE): you may use, change and share this project, including commercially, as long as you keep the copyright notice. Third-party assets, such as the Poly Haven textures and Unity's TextMesh Pro files, keep their own licences, listed in the credits above.
